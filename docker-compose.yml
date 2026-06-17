@@ -1,0 +1,107 @@
+services:
+  # 1. MongoDB Database
+  mongodb:
+    image: mongo:8.0
+    container_name: openrpg-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
+
+  # 2. Ollama LLM Service (Runs on CPU for maximum VRAM conservation)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: openrpg-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    restart: unless-stopped
+
+  # 3. Character Microservice
+  character-service:
+    build: ./services/character
+    container_name: openrpg-character-service
+    ports:
+      - "8002:8002"
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  # 4. Campaign Microservice
+  campaign-service:
+    build: ./services/campaign
+    container_name: openrpg-campaign-service
+    ports:
+      - "8003:8003"
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  # 5. Combat Microservice (Stateless d20 rules engine)
+  combat-service:
+    build: ./services/combat
+    container_name: openrpg-combat-service
+    ports:
+      - "8004:8004"
+    restart: unless-stopped
+
+  # 6. AI Dungeon Master Microservice (LangChain + Gemma 3 + Chroma RAG)
+  ai-dm-service:
+    build: ./services/ai-dm
+    container_name: openrpg-ai-dm-service
+    ports:
+      - "8005:8005"
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - MONGO_URI=mongodb://mongodb:27017
+      - CHARACTER_SERVICE_URL=http://character-service:8002
+      - CAMPAIGN_SERVICE_URL=http://campaign-service:8003
+      - COMBAT_SERVICE_URL=http://combat-service:8004
+      - OLLAMA_MODEL=gemma3:4b
+    depends_on:
+      - ollama
+      - mongodb
+      - character-service
+      - campaign-service
+      - combat-service
+    restart: unless-stopped
+
+  # 7. API Gateway
+  gateway:
+    build: ./gateway
+    container_name: openrpg-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - CHARACTER_SERVICE_URL=http://character-service:8002
+      - CAMPAIGN_SERVICE_URL=http://campaign-service:8003
+      - COMBAT_SERVICE_URL=http://combat-service:8004
+      - AI_DM_SERVICE_URL=http://ai-dm-service:8005
+    depends_on:
+      - character-service
+      - campaign-service
+      - combat-service
+      - ai-dm-service
+    restart: unless-stopped
+
+  # 8. Next.js Frontend
+  frontend:
+    build: ./frontend
+    container_name: openrpg-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+  ollama-data:

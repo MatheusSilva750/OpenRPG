@@ -1,0 +1,21 @@
+REGRA DO D20: A jogada básica para qualquer ação no sistema d20 consiste em rolar um dado de 20 faces (d20), adicionar o modificador de atributo correspondente e comparar com a Classe de Dificuldade (CD) ou Classe de Armadura (CA) do alvo. Se o resultado for igual ou maior, a ação é bem-sucedida.
+
+ATRIBUTOS E MODIFICADORES:
+- Força (STR): Usado para ataques corpo a corpo e rolagens de dano.
+- Destreza (DEX): Usado para iniciativa, testes de reflexos e modificador de Classe de Armadura (CA).
+- Constituição (CON): Influencia os Pontos de Vida (PV) máximos e resistência física.
+- Inteligência (INT): Usado para feitiços e conhecimentos.
+- Sabedoria (WIS): Usado para percepção e intuição.
+- Carisma (CHA): Usado para persuasão e presença.
+
+INICIATIVA E COMBATE:
+A iniciativa determina a ordem de atuação em um combate. É calculada como 1d20 + modificador de Destreza.
+Em um turno de combate, o atacante rola 1d20 + bônus de ataque. Se o resultado for igual ou maior que a Classe de Armadura (CA) do defensor, o ataque acerta e causa dano.
+Acertos Críticos ocorrem quando o dado d20 mostra um resultado natural de 20. O dano é dobrado em caso de acerto crítico.
+Erros Críticos ocorrem quando o dado d20 mostra um resultado natural de 1. O ataque erra automaticamente.
+
+VIDA E MORTE (PERMADEATH):
+Os pontos de vida (HP) determinam a vitalidade de um personagem.
+Se o HP de um personagem chegar a 0, ele está incapacitado e derrotado.
+Se todos os membros do grupo (players) tiverem HP menor ou igual a 0 ao final de um turno de combate, a campanha termina em derrota (FAILED). Morte permanente é aplicada a todos os personagens da campanha, e o jogo acaba.
+As magias e itens consumíveis (como poções de cura) podem restaurar pontos de vida, mas apenas se o personagem ainda estiver vivo ou se houver habilidades especiais de ressurreição.
