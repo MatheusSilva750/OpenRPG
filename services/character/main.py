@@ -61,6 +61,9 @@ class CharacterSchema(BaseModel):
 class DamageRequest(BaseModel):
     amount: int
 
+class ManaRequest(BaseModel):
+    amount: int
+
 class LevelUpRequest(BaseModel):
     attribute_to_increase: Optional[str] = None
 
@@ -100,6 +103,20 @@ async def apply_damage(char_id: str, req: DamageRequest):
     
     await collection.update_one({"_id": char_id}, {"$set": {"hp": new_hp}})
     char["hp"] = new_hp
+    char["id"] = char["_id"]
+    return char
+
+@app.post("/character/{char_id}/mana", response_model=CharacterSchema)
+async def spend_mana(char_id: str, req: ManaRequest):
+    char = await collection.find_one({"_id": char_id})
+    if not char:
+        raise HTTPException(status_code=404, detail="Character not found")
+    
+    # Calculate new Mana
+    new_mana = max(0, char.get("mana", 0) - req.amount)
+    
+    await collection.update_one({"_id": char_id}, {"$set": {"mana": new_mana}})
+    char["mana"] = new_mana
     char["id"] = char["_id"]
     return char
 

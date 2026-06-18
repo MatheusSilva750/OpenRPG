@@ -31,7 +31,8 @@ class Combatant(BaseModel):
 
 class ResolveTurnRequest(BaseModel):
     player: Combatant
-    enemy: Combatant
+    enemies: List[Combatant]
+    target_enemy_index: int = 0
 
 def roll_dice_parsed(dice_str: str) -> tuple[int, List[int]]:
     """Helper to parse and roll dice like 1d20+3 or 2d6-1"""
@@ -118,25 +119,42 @@ def roll_damage(req: DamageRequest):
 def resolve_turn(req: ResolveTurnRequest):
     log = []
     p = req.player
-    e = req.enemy
+    enemies = req.enemies
+    target_index = req.target_enemy_index
     
     # 1. Roll Initiative
     p_init = random.randint(1, 20) + p.dexterity_modifier
-    e_init = random.randint(1, 20) + e.dexterity_modifier
+    log.append(f"Iniciativa: {p.name} rola {p_init}.")
     
-    log.append(f"Iniciativa: {p.name} rola {p_init}, {e.name} rola {e_init}.")
-    
-    # Order of combatants
-    if p_init >= e_init:
-        order = [(p, e, "player"), (e, p, "enemy")]
-    else:
-        order = [(e, p, "enemy"), (p, e, "player")]
+    combatants = [(p_init, p, "player", -1)]
+    for i, e in enumerate(enemies):
+        if e.hp <= 0: continue # Skip already dead enemies
+        e_init = random.randint(1, 20) + e.dexterity_modifier
+        log.append(f"Iniciativa: {e.name} rola {e_init}.")
+        combatants.append((e_init, e, "enemy", i))
+        
+    # Order of combatants descending
+    combatants.sort(key=lambda x: x[0], reverse=True)
         
     combat_ended = False
     
-    for attacker, defender, role in order:
-        if combat_ended:
-            break
+    for init_roll, attacker, role, enemy_idx in combatants:
+        if combat_ended or attacker.hp <= 0:
+            continue
+            
+        if role == "player":
+            # Find target
+            if target_index < len(enemies) and enemies[target_index].hp > 0:
+                defender = enemies[target_index]
+            else:
+                # Find first alive
+                alive = [e for e in enemies if e.hp > 0]
+                if not alive:
+                    combat_ended = True
+                    break
+                defender = alive[0]
+        else:
+            defender = p
             
         # Roll Attack
         d20_roll = random.randint(1, 20)
@@ -166,7 +184,11 @@ def resolve_turn(req: ResolveTurnRequest):
             
             if defender.hp <= 0:
                 log_entry += f" {defender.name} foi derrotado!"
-                combat_ended = True
+                if role == "enemy":
+                    combat_ended = True
+                else:
+                    if all(e.hp <= 0 for e in enemies):
+                        combat_ended = True
         else:
             if is_fumble:
                 log_entry += "¡ERRO CRÍTICO!"
@@ -178,6 +200,7 @@ def resolve_turn(req: ResolveTurnRequest):
     return {
         "log": log,
         "player_hp_after": p.hp,
-        "enemy_hp_after": e.hp,
+        "enemies_hp_after": [e.hp for e in enemies],
         "combat_ended": combat_ended
     }
+

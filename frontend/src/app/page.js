@@ -39,11 +39,7 @@ export default function Home() {
   const [newItem, setNewItem] = useState("");
   const [isEquipping, setIsEquipping] = useState(false);
 
-  // Dice Roller States
-  const [customDice, setCustomDice] = useState("1d20+0");
-  const [lastRoll, setLastRoll] = useState(null);
-  const [isRolling, setIsRolling] = useState(false);
-  const [rollHistory, setRollHistory] = useState([]);
+
 
   // UI General States
   const [appError, setAppError] = useState("");
@@ -322,36 +318,6 @@ export default function Home() {
     }
   };
 
-  // Dice roll handler
-  const handleRollDice = async (diceStr) => {
-    setIsRolling(true);
-    setAppError("");
-
-    // Play a CSS animation shake
-    setTimeout(async () => {
-      try {
-        const res = await fetch(`${API_BASE}/api/combat/roll/dice`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ dice_string: diceStr }),
-        });
-        if (!res.ok) throw new Error("Formato de dado inválido.");
-        const data = await res.json();
-        setLastRoll(data);
-        setRollHistory((prev) => [data, ...prev].slice(0, 10));
-
-        // Output result to chat as system notice
-        setMessages((prev) => [
-          ...prev,
-          { sender: "system", text: `Rolagem manual: ${diceStr} -> Rolou ${JSON.stringify(data.rolls)}. Total: ${data.total}` }
-        ]);
-      } catch (err) {
-        setAppError(err.message);
-      } finally {
-        setIsRolling(false);
-      }
-    }, 400);
-  };
 
   // Reset/Restart game
   const handleRestart = () => {
@@ -359,8 +325,6 @@ export default function Home() {
     setCampaign(null);
     setCampaignId("");
     setMessages([]);
-    setRollHistory([]);
-    setLastRoll(null);
     setAppError("");
   };
 
@@ -834,78 +798,39 @@ export default function Home() {
 
             </section>
 
-            {/* Right Column: Dice Roller */}
+            {/* Right Column: Dice Roller and Enemies */}
             <section className="w-full lg:w-72 bg-zinc-900/20 overflow-y-auto p-6 flex flex-col gap-6 shrink-0 border-t lg:border-t-0 border-zinc-800">
-
-              <div>
-                <h4 className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4">Rolador de Dados</h4>
-
-                {/* Dice grid */}
-                <div className="grid grid-cols-3 gap-2.5 mb-5">
-                  {[4, 6, 8, 10, 12, 20].map((sides) => (
-                    <button
-                      key={sides}
-                      onClick={() => handleRollDice(`1d${sides}+0`)}
-                      disabled={isRolling}
-                      className={`relative bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800 hover:border-amber-500/40 p-3 rounded-lg text-center transition ${isRolling ? "animate-pulse" : "hover:-translate-y-0.5 active:translate-y-0"
-                        }`}
-                    >
-                      <div className="text-amber-500/80 font-bold text-md font-mono">D{sides}</div>
-                      <span className="text-[10px] text-zinc-500">Rolar</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Custom roll */}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="2d6+4"
-                    value={customDice}
-                    onChange={(e) => setCustomDice(e.target.value)}
-                    disabled={isRolling}
-                    className="bg-zinc-950 border border-zinc-800 text-xs px-3 py-2 rounded focus:outline-none focus:border-amber-600 flex-1 text-zinc-200 placeholder-zinc-700 font-mono"
-                  />
-                  <button
-                    onClick={() => handleRollDice(customDice)}
-                    disabled={isRolling || !customDice.trim()}
-                    className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 hover:border-zinc-500 text-zinc-300 text-xs px-3 py-2 rounded transition font-bold"
-                  >
-                    Rolar
-                  </button>
-                </div>
-              </div>
-
-              {/* Last roll result card */}
-              {lastRoll && (
-                <div className="bg-zinc-950/60 border border-amber-600/20 p-4 rounded-xl shadow-lg relative overflow-hidden">
-                  <div className="absolute top-0 right-0 w-16 h-16 bg-amber-600/5 rounded-bl-full pointer-events-none flex items-center justify-center font-mono font-bold text-amber-500/10 text-4xl">
-                    d
-                  </div>
-                  <h5 className="text-[10px] text-zinc-500 font-mono uppercase tracking-wider mb-1">Última Rolagem</h5>
-                  <div className="text-sm font-bold text-amber-400 mb-1">{lastRoll.dice_string}</div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-zinc-100 font-mono tracking-tight">{lastRoll.total}</span>
-                    <span className="text-xs text-zinc-500 font-mono">Dados: {JSON.stringify(lastRoll.rolls)}</span>
+              
+              {/* Active Enemies */}
+              {campaign?.enemies && campaign.enemies.filter(e => e.hp > 0).length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-rose-500 uppercase tracking-wider mb-4 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                    Inimigos no Combate
+                  </h4>
+                  <div className="space-y-3">
+                    {campaign.enemies.filter(e => e.hp > 0).map(enemy => (
+                      <div key={enemy.id} className="bg-rose-950/20 border border-rose-900/50 p-3 rounded-lg">
+                        <div className="flex justify-between items-center mb-1.5">
+                          <span className="font-bold text-sm text-zinc-200">{enemy.name}</span>
+                          <span className="text-xs font-mono text-rose-400">{enemy.hp}/{enemy.max_hp} HP</span>
+                        </div>
+                        <div className="w-full bg-zinc-950 rounded-full h-1.5 border border-zinc-800 overflow-hidden">
+                          <div 
+                            className="bg-rose-600 h-full transition-all duration-500 ease-out" 
+                            style={{ width: `${Math.max(0, Math.min(100, (enemy.hp / enemy.max_hp) * 100))}%` }}
+                          ></div>
+                        </div>
+                        <div className="text-[9px] text-zinc-600 mt-1.5 font-mono text-right">
+                          ID: {enemy.id.split('-')[0]}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
 
-              {/* History of rolls */}
-              <div className="flex-1 flex flex-col min-h-[150px]">
-                <h5 className="text-[10px] text-zinc-500 font-mono uppercase tracking-wider mb-2">Histórico de Rolagens</h5>
-                <div className="flex-1 overflow-y-auto max-h-40 space-y-1.5 pr-1 font-mono text-[11px]">
-                  {rollHistory.map((roll, i) => (
-                    <div key={i} className="flex justify-between items-center text-zinc-400 py-1 border-b border-zinc-900/50">
-                      <span>{roll.dice_string}</span>
-                      <span className="font-bold text-amber-500">{roll.total} <span className="text-[9px] text-zinc-600 font-normal">({JSON.stringify(roll.rolls)})</span></span>
-                    </div>
-                  ))}
-                  {rollHistory.length === 0 && (
-                    <span className="text-zinc-650 italic text-[11px] text-center block py-4">Nenhum dado rolado ainda.</span>
-                  )}
-                </div>
-              </div>
+
 
             </section>
 
