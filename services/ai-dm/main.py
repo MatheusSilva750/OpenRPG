@@ -329,6 +329,7 @@ DIRETRIZES DE PERGUNTAS E OBSERVAÇÃO:
             if r.status_code == 200:
                 result = r.json()
                 raw_narrative = result.get("response", "").strip()
+                print(f"RAW NARRATIVE: {raw_narrative}", flush=True)
                 # Clean up reasoning tags if present
                 narrative = re.sub(r'<think>.*?</think>', '', raw_narrative, flags=re.DOTALL | re.IGNORECASE).strip()
             else:
@@ -408,14 +409,16 @@ DIRETRIZES DE PERGUNTAS E OBSERVAÇÃO:
                 display_name = enemy_name if amount == 1 else f"{enemy_name} {i+1}"
                 stats = generate_monster_stats(display_name, enemy_hp)
                 try:
-                    await client.post(
+                    r = await client.post(
                         f"{CAMPAIGN_SERVICE_URL}/campaign/{req.campaign_id}/enemies", 
                         json={"name": display_name, "hp": enemy_hp, **stats}
                     )
+                    r.raise_for_status()
                     combat_log.append(f"Um novo inimigo apareceu: {display_name} (HP: {enemy_hp}).")
                     spawned_this_turn.add(enemy_name.lower().strip())
                 except Exception as e:
-                    print(f"Error spawning enemy: {e}")
+                    error_details = getattr(r, 'text', 'No response body') if 'r' in locals() else 'No response object'
+                    print(f"Error spawning enemy: {e} - Details: {error_details}")
 
     # 6.8.1 Spawn enemies (Fallback for hallucinated format)
     for match in re.finditer(r'\*\*\s*([a-zA-ZÀ-ÿ0-9\s]+?)\s*\(Novo\):\*\*.*?HP:\s*(\d+)', narrative, re.IGNORECASE):
@@ -430,14 +433,16 @@ DIRETRIZES DE PERGUNTAS E OBSERVAÇÃO:
         stats = generate_monster_stats(enemy_name, enemy_hp)
         async with httpx.AsyncClient() as client:
             try:
-                await client.post(
+                r = await client.post(
                     f"{CAMPAIGN_SERVICE_URL}/campaign/{req.campaign_id}/enemies", 
                     json={"name": enemy_name, "hp": enemy_hp, **stats}
                 )
+                r.raise_for_status()
                 combat_log.append(f"Um novo inimigo apareceu: {enemy_name} (HP: {enemy_hp}).")
                 spawned_this_turn.add(enemy_name.lower())
             except Exception as e:
-                print(f"Error spawning enemy (fallback): {e}")
+                error_details = getattr(r, 'text', 'No response body') if 'r' in locals() else 'No response object'
+                print(f"Error spawning enemy (fallback): {e} - Details: {error_details}")
 
     # 6.9 Damage enemies
     for match in re.finditer(r'\[ENEMY_DANO:\s*([^\|\]]+?)\s*(?:\||,|:|-)\s*[a-zA-Z\s:]*?(\d+)\s*\]', narrative, re.IGNORECASE):
