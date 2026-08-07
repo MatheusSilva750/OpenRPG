@@ -58,8 +58,8 @@ class PlayerRequest(BaseModel):
     player_id: str
 
 class SpawnEnemyRequest(BaseModel):
-    name: str
-    hp: int
+    name: str = Field(min_length=1, max_length=100)
+    hp: int = Field(ge=1)
     ac: int = 10
     dexterity_modifier: int = 0
     attack_bonus: int = 0
@@ -67,7 +67,7 @@ class SpawnEnemyRequest(BaseModel):
     damage_modifier: int = 0
 
 class DamageEnemyRequest(BaseModel):
-    amount: int
+    amount: int = Field(ge=0)
 
 @app.post("/campaign", response_model=CampaignSchema, status_code=status.HTTP_201_CREATED)
 async def create_campaign(campaign: CampaignSchema):
@@ -176,7 +176,7 @@ async def damage_enemy(campaign_id: str, enemy_id: str, req: DamageEnemyRequest)
     if found_idx == -1:
         raise HTTPException(status_code=404, detail="Enemy not found")
         
-    enemies[found_idx]["hp"] -= req.amount
+    enemies[found_idx]["hp"] = max(0, enemies[found_idx]["hp"] - req.amount)
     
     if enemies[found_idx]["hp"] <= 0:
         enemies.pop(found_idx)

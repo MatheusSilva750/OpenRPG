@@ -1,14 +1,22 @@
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import httpx
 
-app = FastAPI(title="OpenRPG API Gateway")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.client = httpx.AsyncClient()
+    yield
+    await app.state.client.aclose()
+
+
+app = FastAPI(title="OpenRPG API Gateway", lifespan=lifespan)
 
 # Enable CORS for frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -19,14 +27,8 @@ CAMPAIGN_SERVICE_URL = os.getenv("CAMPAIGN_SERVICE_URL", "http://localhost:8003"
 COMBAT_SERVICE_URL = os.getenv("COMBAT_SERVICE_URL", "http://localhost:8004")
 AI_DM_SERVICE_URL = os.getenv("AI_DM_SERVICE_URL", "http://localhost:8005")
 
-client = httpx.AsyncClient()
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    await client.aclose()
-
 async def forward_request(service_url: str, path: str, request: Request) -> Response:
-    url = f"{service_url}/{path}"
+    url = f"{service_url.rstrip('/')}/{path.lstrip('/')}"
     
     # Extract query params
     params = dict(request.query_params)
@@ -35,12 +37,12 @@ async def forward_request(service_url: str, path: str, request: Request) -> Resp
     body = await request.body()
     headers = dict(request.headers)
     
-    # Remove host header to avoid routing loops
-    if "host" in headers:
-        del headers["host"]
+    # These headers are specific to the previous HTTP hop and must not be proxied.
+    for header in ("host", "content-length", "connection"):
+        headers.pop(header, None)
         
     try:
-        response = await client.request(
+        response = await request.app.state.client.request(
             method=request.method,
             url=url,
             headers=headers,
@@ -48,10 +50,13 @@ async def forward_request(service_url: str, path: str, request: Request) -> Resp
             content=body,
             timeout=180.0
         )
+        response_headers = dict(response.headers)
+        for header in ("content-length", "content-encoding", "transfer-encoding", "connection"):
+            response_headers.pop(header, None)
         return Response(
             content=response.content,
             status_code=response.status_code,
-            headers=dict(response.headers)
+            headers=response_headers
         )
     except httpx.HTTPError as e:
         raise HTTPException(status_code=500, detail=f"Gateway routing error: {str(e)}")

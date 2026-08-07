@@ -97,11 +97,8 @@ export default function Home() {
     const pointCost = delta;
     if (pointsPool - pointCost < 0 && delta > 0) return;
 
-    setAttributes({
-      ...attributes,
-      [attr]: newValue,
-    });
-    setPointsPool(pointsPool - pointCost);
+    setAttributes((current) => ({ ...current, [attr]: newValue }));
+    setPointsPool((current) => current - pointCost);
   };
 
   // Character creation submission
@@ -136,7 +133,7 @@ export default function Home() {
     baseHp = Math.max(1, baseHp);
     baseMana = Math.max(0, baseMana);
 
-    const charId = `char_${Math.random().toString(36).substr(2, 9)}`;
+    const charId = `char_${crypto.randomUUID()}`;
     const newChar = {
       id: charId,
       name: charName,
@@ -160,7 +157,7 @@ export default function Home() {
       if (!charRes.ok) throw new Error("Erro ao criar personagem no servidor.");
       const savedChar = await charRes.json();
 
-      const newCampaignId = `camp_${Math.random().toString(36).substr(2, 6)}`;
+      const newCampaignId = `camp_${crypto.randomUUID()}`;
       const campaignPayload = {
         id: newCampaignId,
         status: "ACTIVE",

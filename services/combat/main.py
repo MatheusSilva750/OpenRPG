@@ -6,8 +6,12 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="OpenRPG Combat Service")
 
+DICE_PATTERN = re.compile(r"^(\d+)d(\d+)(?:([+-])(\d+))?$")
+MAX_DICE = 100
+MAX_DICE_SIDES = 1_000
+
 class DiceRollRequest(BaseModel):
-    dice_string: str = Field(default="1d20+0") # e.g. "1d20+3", "2d6+4", "1d8"
+    dice_string: str = Field(default="1d20+0", min_length=3, max_length=20)
 
 class InitiativeRequest(BaseModel):
     dex_modifier: int
@@ -17,13 +21,13 @@ class AttackRequest(BaseModel):
     target_ac: int
 
 class DamageRequest(BaseModel):
-    damage_dice: str = Field(default="1d8") # e.g. "1d8" or "2d6"
+    damage_dice: str = Field(default="1d8", min_length=3, max_length=20)
     ability_modifier: int
 
 class Combatant(BaseModel):
     name: str
-    hp: int
-    ac: int
+    hp: int = Field(ge=0)
+    ac: int = Field(ge=0)
     dexterity_modifier: int
     attack_bonus: int
     damage_dice: str = "1d8"
@@ -32,17 +36,21 @@ class Combatant(BaseModel):
 class ResolveTurnRequest(BaseModel):
     player: Combatant
     enemies: List[Combatant]
-    target_enemy_index: int = 0
+    target_enemy_index: int = Field(default=0, ge=0)
 
 def roll_dice_parsed(dice_str: str) -> tuple[int, List[int]]:
     """Helper to parse and roll dice like 1d20+3 or 2d6-1"""
     # Regex to match XdY(+/-)Z
-    match = re.match(r'^(\d+)d(\d+)(?:([+-])(\d+))?$', dice_str.replace(" ", ""))
+    match = DICE_PATTERN.fullmatch(dice_str.replace(" ", ""))
     if not match:
         raise ValueError("Invalid dice string format. Use e.g. '1d20+3' or '2d6'")
         
     num_dice = int(match.group(1))
     dice_sides = int(match.group(2))
+    if not 1 <= num_dice <= MAX_DICE or not 2 <= dice_sides <= MAX_DICE_SIDES:
+        raise ValueError(
+            f"Dice must be between 1d2 and {MAX_DICE}d{MAX_DICE_SIDES}"
+        )
     sign = match.group(3)
     modifier = int(match.group(4)) if match.group(4) else 0
     
@@ -203,4 +211,3 @@ def resolve_turn(req: ResolveTurnRequest):
         "enemies_hp_after": [e.hp for e in enemies],
         "combat_ended": combat_ended
     }
-
