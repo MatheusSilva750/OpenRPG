@@ -4,7 +4,7 @@ import asyncio
 from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import httpx
 from motor.motor_asyncio import AsyncIOMotorClient
 from langchain_community.vectorstores import Chroma
@@ -99,7 +99,7 @@ async def pull_model_task():
 def initialize_vector_store():
     global vector_store
     try:
-        rulebook_path = "rulebook.txt"
+        rulebook_path = os.path.join(os.path.dirname(__file__), "rulebook.txt")
         if not os.path.exists(rulebook_path):
             print(f"Warning: {rulebook_path} not found.")
             return
@@ -129,8 +129,8 @@ async def startup():
     initialize_vector_store()
 
 class ChatRequest(BaseModel):
-    campaign_id: str
-    message: str
+    campaign_id: str = Field(min_length=1, max_length=100)
+    message: str = Field(min_length=1, max_length=4_000)
 
 @app.post("/chat")
 async def chat(req: ChatRequest):
@@ -148,7 +148,9 @@ async def chat(req: ChatRequest):
             if r.status_code != 200:
                 raise HTTPException(status_code=404, detail="Campaign not found")
             campaign = r.json()
-        except Exception as e:
+        except HTTPException:
+            raise
+        except httpx.HTTPError as e:
             raise HTTPException(status_code=500, detail=f"Failed to reach Campaign Service: {str(e)}")
 
         if campaign.get("status") == "FAILED":
@@ -169,7 +171,9 @@ async def chat(req: ChatRequest):
             if r.status_code != 200:
                 raise HTTPException(status_code=404, detail="Character not found")
             character = r.json()
-        except Exception as e:
+        except HTTPException:
+            raise
+        except httpx.HTTPError as e:
             raise HTTPException(status_code=500, detail=f"Failed to reach Character Service: {str(e)}")
 
     # 3. Detect and Resolve Combat if action is an attack
@@ -383,9 +387,6 @@ DIRETRIZES DE PERGUNTAS E OBSERVAÇÃO:
             except Exception as e:
                 print(f"Error adding item: {e}")
                 
-    with open("narrative_debug.log", "w", encoding="utf-8") as f:
-        f.write(narrative)
-
     for match in re.finditer(r'\[REMOVE_ITEM:\s*(.+?)\]', narrative, re.IGNORECASE):
         item_name = match.group(1).strip()
         narrative = narrative.replace(match.group(0), '')

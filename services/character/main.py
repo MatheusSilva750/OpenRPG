@@ -59,16 +59,16 @@ class CharacterSchema(BaseModel):
         }
 
 class DamageRequest(BaseModel):
-    amount: int
+    amount: int = Field(ge=0)
 
 class ManaRequest(BaseModel):
-    amount: int
+    amount: int = Field(ge=0)
 
 class LevelUpRequest(BaseModel):
     attribute_to_increase: Optional[str] = None
 
 class EquipRequest(BaseModel):
-    item: str
+    item: str = Field(min_length=1, max_length=100)
 
 @app.post("/character", response_model=CharacterSchema, status_code=status.HTTP_201_CREATED)
 async def create_character(char: CharacterSchema):
